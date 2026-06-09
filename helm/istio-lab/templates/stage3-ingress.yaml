@@ -1,0 +1,54 @@
+{{- if .Values.stages.stage3 }}
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: bookinfo-gateway
+  namespace: {{ include "istio-lab.bookinfoNamespace" . }}
+  labels:
+    {{- include "istio-lab.labels" . | nindent 4 }}
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - {{ .Values.bookinfo.ingressHost }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: bookinfo
+  namespace: {{ include "istio-lab.bookinfoNamespace" . }}
+  labels:
+    {{- include "istio-lab.labels" . | nindent 4 }}
+spec:
+  hosts:
+    - {{ .Values.bookinfo.ingressHost }}
+  gateways:
+    - bookinfo-gateway
+  http:
+    - match:
+        - uri:
+            prefix: /productpage
+      route:
+        - destination:
+            host: productpage
+            port:
+              number: {{ .Values.bookinfo.productpagePort }}
+    - match:
+        - uri:
+            prefix: /static
+      route:
+        - destination:
+            host: productpage
+            port:
+              number: {{ .Values.bookinfo.productpagePort }}
+    - match:
+        - uri:
+            exact: /
+      redirect:
+        uri: /productpage
+{{- end }}

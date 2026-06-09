@@ -1,0 +1,23 @@
+{{- if .Values.namespaces.dev.create }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ include "istio-lab.devNamespace" . }}
+  labels:
+    {{- if .Values.namespaces.dev.istioInjection }}
+    istio-injection: enabled
+    {{- end }}
+    {{- include "istio-lab.labels" . | nindent 4 }}
+{{- end }}
+---
+{{- if .Values.namespaces.staging.create }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.namespaces.staging.name }}
+  labels:
+    {{- if .Values.namespaces.staging.istioInjection }}
+    istio-injection: enabled
+    {{- end }}
+    {{- include "istio-lab.labels" . | nindent 4 }}
+{{- end }}

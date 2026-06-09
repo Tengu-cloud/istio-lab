@@ -1,0 +1,99 @@
+{{- if .Values.stages.stage1 }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.nginx.name }}-config
+  namespace: {{ include "istio-lab.devNamespace" . }}
+  labels:
+    app: {{ .Values.nginx.name }}
+    {{- include "istio-lab.labels" . | nindent 4 }}
+data:
+  index.html: |
+{{ .Values.nginx.configHtml | indent 4 }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secret
+  namespace: {{ include "istio-lab.devNamespace" . }}
+  labels:
+    app: {{ .Values.nginx.name }}
+    {{- include "istio-lab.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  API_TOKEN: {{ .Values.nginx.secret.apiToken | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.nginx.name }}
+  namespace: {{ include "istio-lab.devNamespace" . }}
+  labels:
+    app: {{ .Values.nginx.name }}
+    {{- include "istio-lab.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.nginx.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: {{ .Values.nginx.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.nginx.name }}
+        version: v1
+    spec:
+      containers:
+        - name: {{ .Values.nginx.name }}
+          image: {{ .Values.nginx.image }}
+          ports:
+            - containerPort: {{ .Values.nginx.servicePort }}
+          env:
+            - name: API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: app-secret
+                  key: API_TOKEN
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
+          resources:
+            {{- toYaml .Values.nginx.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /
+              port: {{ .Values.nginx.servicePort }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: {{ .Values.nginx.servicePort }}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+      volumes:
+        - name: html
+          configMap:
+            name: {{ .Values.nginx.name }}-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.nginx.name }}
+  namespace: {{ include "istio-lab.devNamespace" . }}
+  labels:
+    app: {{ .Values.nginx.name }}
+    {{- include "istio-lab.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.nginx.name }}
+  ports:
+    - name: http
+      port: {{ .Values.nginx.servicePort }}
+      targetPort: {{ .Values.nginx.servicePort }}
+{{- end }}

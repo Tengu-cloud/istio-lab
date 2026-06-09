@@ -1,0 +1,57 @@
+# Namespace для Bookinfo и Istio-ресурсов (этапы 2-5)
+bookinfo:
+  namespace: default
+  ingressHost: productpage.example.com
+  productpagePort: 9080
+
+namespaces:
+  dev:
+    create: true
+    name: dev
+    istioInjection: true
+  staging:
+    create: true
+    name: staging
+    istioInjection: false
+
+stages:
+  stage1: true   # nginx Deployment, Service, ConfigMap, Secret
+  stage2: true   # VirtualService, DestinationRule, PeerAuthentication
+  stage3: true   # Ingress Gateway + VirtualService
+  stage4: true   # Egress ServiceEntry, Gateway, Sidecar
+  stage5: true   # EnvoyFilter
+
+nginx:
+  name: nginx
+  replicas: 2
+  image: nginx:1.27-alpine
+  servicePort: 80
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  configHtml: |
+    <!DOCTYPE html>
+    <html><body><h1>Hello from ConfigMap</h1></body></html>
+  secret:
+    apiToken: dev-token-change-me
+
+reviews:
+  canary:
+    v2Weight: 50
+    v3Weight: 50
+
+mtls:
+  mode: PERMISSIVE
+
+egress:
+  externalHost: httpbin.org
+  restrictEgress: true
+
+envoyFilter:
+  headerName: x-custom-trace
+  headerValue: istio-lab-trace
+  workloadLabel: productpage

@@ -1,0 +1,103 @@
+{{- if .Values.stages.stage4 }}
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: httpbin-ext
+  namespace: {{ include "istio-lab.bookinfoNamespace" . }}
+  labels:
+    {{- include "istio-lab.labels" . | nindent 4 }}
+spec:
+  hosts:
+    - {{ .Values.egress.externalHost }}
+  ports:
+    - number: 80
+      name: http
+      protocol: HTTP
+    - number: 443
+      name: https
+      protocol: HTTPS
+  location: MESH_EXTERNAL
+  resolution: DNS
+---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: istio-egressgateway
+  namespace: {{ include "istio-lab.bookinfoNamespace" . }}
+  labels:
+    {{- include "istio-lab.labels" . | nindent 4 }}
+spec:
+  selector:
+    istio: egressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - {{ .Values.egress.externalHost }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: httpbin-via-egress
+  namespace: {{ include "istio-lab.bookinfoNamespace" . }}
+  labels:
+    {{- include "istio-lab.labels" . | nindent 4 }}
+spec:
+  hosts:
+    - {{ .Values.egress.externalHost }}
+  gateways:
+    - mesh
+    - istio-egressgateway
+  http:
+    - match:
+        - gateways:
+            - mesh
+          port: 80
+      route:
+        - destination:
+            host: istio-egressgateway.istio-system.svc.cluster.local
+            subset: httpbin
+            port:
+              number: 80
+          weight: 100
+    - match:
+        - gateways:
+            - istio-egressgateway
+          port: 80
+      route:
+        - destination:
+            host: {{ .Values.egress.externalHost }}
+            port:
+              number: 80
+          weight: 100
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: egressgateway-for-httpbin
+  namespace: {{ include "istio-lab.bookinfoNamespace" . }}
+  labels:
+    {{- include "istio-lab.labels" . | nindent 4 }}
+spec:
+  host: istio-egressgateway.istio-system.svc.cluster.local
+  subsets:
+    - name: httpbin
+{{- if .Values.egress.restrictEgress }}
+---
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: default
+  namespace: {{ include "istio-lab.bookinfoNamespace" . }}
+  labels:
+    {{- include "istio-lab.labels" . | nindent 4 }}
+spec:
+  egress:
+    - hosts:
+        - "{{ include "istio-lab.bookinfoNamespace" . }}/*"
+        - "istio-system/*"
+        - "{{ include "istio-lab.bookinfoNamespace" . }}/{{ .Values.egress.externalHost }}"
+{{- end }}
+{{- end }}

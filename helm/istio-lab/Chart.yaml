@@ -1,0 +1,6 @@
+apiVersion: v2
+name: istio-lab
+description: Kubernetes + Istio lab manifests (stages 01-05)
+type: application
+version: 0.1.0
+appVersion: "1.0"

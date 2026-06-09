@@ -1,0 +1,19 @@
+Istio Lab chart installed.
+
+Prerequisites (not included in chart):
+  - kind/minikube cluster
+  - istioctl install --set profile=demo
+  - Bookinfo: kubectl apply -f <bookinfo.yaml>
+  - Ingress NodePort patch for kind (port 30080)
+
+Stage 1 nginx (namespace {{ include "istio-lab.devNamespace" . }}):
+  kubectl run curl-test -n {{ include "istio-lab.devNamespace" . }} --image=curlimages/curl --rm -it --restart=Never -- curl -s http://{{ .Values.nginx.name }}
+
+Bookinfo ingress:
+  curl -H 'Host: {{ .Values.bookinfo.ingressHost }}' http://localhost:8080/productpage
+
+Upgrade example:
+  helm upgrade istio-lab ./helm/istio-lab --set reviews.canary.v2Weight=80 --set reviews.canary.v3Weight=20
+
+Disable a stage:
+  helm upgrade istio-lab ./helm/istio-lab --set stages.stage5=false
